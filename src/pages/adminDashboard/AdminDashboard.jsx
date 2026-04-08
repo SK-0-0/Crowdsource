@@ -6,6 +6,7 @@ import MapMonitoring from './components/MapMonitoring';
 import Reports from './components/Reports';
 import Sidebar from './components/Sidebar';
 import SocialMediaAnalytics from './components/SocialMediaAnalytics';
+import AIAnalysis from './components/AIAnalysis';
 
 const AdminDashboard = () => {
   const [activePage, setActivePage] = useState('dashboard');
@@ -18,6 +19,8 @@ const AdminDashboard = () => {
         return <Reports />;
       case 'map':
         return <MapMonitoring />;
+      case 'analysis':
+        return <AIAnalysis />;
       case 'social':
         return <SocialMediaAnalytics />;
       case 'alerts':

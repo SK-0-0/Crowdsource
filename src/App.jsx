@@ -1,4 +1,4 @@
-import React, {useState, useEffect} from 'react';
+import React, { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import HomePage from './pages/homePage/HomePage';
 import UserDashboard from './pages/userDashboard/UserDashboard';
@@ -11,80 +11,116 @@ function App() {
   const [role, setRole] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // ---------------- Fetch user role ----------------
-  const fetchUserRole = async (userId, isMounted = true) => {
-    console.log("🔍 Fetching role for userId:", userId);
-
+  // Fetch user role with timeout to prevent infinite loading
+  const fetchUserRole = async (userId) => {
+    console.log("Fetching role for userId:", userId);
     try {
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("role")
-        .eq("id", userId)
-        .maybeSingle();
+      // Race between the query and a 5-second timeout
+      const result = await Promise.race([
+        supabase
+          .from("profiles")
+          .select("role")
+          .eq("id", userId)
+          .maybeSingle(),
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error("Profile fetch timeout")), 5000)
+        ),
+      ]);
 
-      if (!isMounted) return;
+      const { data, error } = result;
 
       if (error) {
-        console.error("❌ Error fetching role:", error);
-        setRole(null);
-      } else if (data) {
-        console.log("✅ Role found:", data.role);
-        setRole(data.role);
-      } else {
-        console.warn("⚠️ No role found for user:", userId);
-        setRole(null);
+        console.error("Error fetching role:", error);
+        return null;
       }
+      if (data) {
+        console.log("Role found:", data.role);
+        return data.role;
+      }
+      console.warn("No role found for user:", userId);
+      return null;
     } catch (err) {
-      console.error("🔥 Exception while fetching role:", err);
-      if (isMounted) setRole(null);
-    } finally {
-      if (isMounted) {
-        console.log("🏁 fetchUserRole finished");
-        setLoading(false);
+      console.error("Exception fetching role:", err.message);
+      // On timeout, try a direct REST fetch as fallback
+      try {
+        const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+        const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+        const tokenData = JSON.parse(
+          localStorage.getItem(`sb-${new URL(supabaseUrl).hostname.split('.')[0]}-auth-token`) || '{}'
+        );
+        const accessToken = tokenData?.access_token;
+
+        if (accessToken) {
+          const res = await fetch(
+            `${supabaseUrl}/rest/v1/profiles?select=role&id=eq.${userId}`,
+            {
+              headers: {
+                apikey: supabaseKey,
+                Authorization: `Bearer ${accessToken}`,
+              },
+            }
+          );
+          const rows = await res.json();
+          if (Array.isArray(rows) && rows.length > 0) {
+            console.log("Role found via fallback:", rows[0].role);
+            return rows[0].role;
+          }
+        }
+      } catch (fallbackErr) {
+        console.error("Fallback fetch also failed:", fallbackErr);
       }
+      return null;
     }
   };
 
-  // ---------------- Session + listener ----------------
   useEffect(() => {
     let isMounted = true;
 
-    const getSessionAndRole = async () => {
+    const init = async () => {
       try {
-        const { data: { session }, error } = await supabase.auth.getSession();
-        if (error) console.error("❌ Error getting session:", error);
+        // Get session - also with timeout
+        const sessionResult = await Promise.race([
+          supabase.auth.getSession(),
+          new Promise((resolve) =>
+            setTimeout(() => resolve({ data: { session: null }, error: null }), 5000)
+          ),
+        ]);
 
+        const currentSession = sessionResult?.data?.session;
         if (!isMounted) return;
-        setSession(session);
 
-        if (session?.user) {
-          await fetchUserRole(session.user.id, isMounted);
+        setSession(currentSession);
+
+        if (currentSession?.user) {
+          const userRole = await fetchUserRole(currentSession.user.id);
+          if (isMounted) setRole(userRole);
+        }
+      } catch (err) {
+        console.error("Init error:", err);
+      } finally {
+        if (isMounted) setLoading(false);
+      }
+    };
+
+    init();
+
+    // Auth state change listener
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      async (_event, newSession) => {
+        if (!isMounted) return;
+        setSession(newSession);
+
+        if (newSession?.user) {
+          const userRole = await fetchUserRole(newSession.user.id);
+          if (isMounted) {
+            setRole(userRole);
+            setLoading(false);
+          }
         } else {
           if (isMounted) {
             setRole(null);
             setLoading(false);
           }
-        }
-      } catch (err) {
-        console.error("🔥 Exception in getSessionAndRole:", err);
-        if (isMounted) setLoading(false);
-      }
-    };
-
-    getSessionAndRole();
-
-    // ✅ Correct subscription cleanup
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (_event, session) => {
-        if (!isMounted) return;
-
-        setSession(session);
-
-        if (session?.user) {
-          await fetchUserRole(session.user.id, isMounted);
-        } else {
-          setRole(null);
-          setLoading(false);
         }
       }
     );
@@ -95,18 +131,13 @@ function App() {
     };
   }, []);
 
-  // ---------------- Loading UI ----------------
-   if (loading) return <p>Loading...</p>;
+  if (loading) return <p>Loading...</p>;
 
-  // ---------------- Routes ----------------
   return (
     <Router>
       <div className="App">
         <Routes>
-          {/* Public route */}
           <Route path="/" element={<HomePage />} />
-
-          {/* User Dashboard (protected) */}
           <Route
             path="/UserDashboard"
             element={
@@ -115,8 +146,6 @@ function App() {
               </ProtectedRoute>
             }
           />
-
-          {/* Admin Dashboard (protected) */}
           <Route
             path="/AdminDashboard"
             element={

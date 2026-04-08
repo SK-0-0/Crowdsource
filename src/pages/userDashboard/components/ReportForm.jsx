@@ -85,29 +85,40 @@ const handleSubmit = async (e) => {
     return;
   }
 
-  const { error } = await supabase.from("reports").insert([
+  const { data: insertData, error } = await supabase.from("reports").insert([
     {
       user_id: user.id,
       latitude: parseFloat(reportData.location.split(",")[0]) || null,
       longitude: parseFloat(reportData.location.split(",")[1]) || null,
       hazard_type: reportData.hazardType,
       description: reportData.description,
-      image_url: reportData.image_url || null,  // ✅ Correct column
+      image_url: reportData.image_url || null,
       isverified: null,
       severity: null,
     },
-  ]);
+  ]).select();
 
   if (error) {
-    console.error("❌ Insert error:", error.message);
+    console.error("Insert error:", error.message);
   } else {
-    alert("✅ Report submitted successfully!");
+    alert("Report submitted successfully! AI analysis will run shortly.");
     setReportData({
       location: "",
       hazardType: "",
       description: "",
       image_url: "",
     });
+
+    // Trigger AI analysis for the new report via Edge Function
+    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+    const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+    fetch(`${supabaseUrl}/functions/v1/run-analysis`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${supabaseKey}`,
+        "Content-Type": "application/json",
+      },
+    }).catch((err) => console.error("Auto-analysis trigger failed:", err));
   }
 
   setLoading(false);

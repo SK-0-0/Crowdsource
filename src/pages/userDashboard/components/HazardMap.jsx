@@ -109,7 +109,7 @@ const HazardMap = () => {
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           />
 
-          {reports.map((report) => (
+          {reports.filter(r => r.latitude != null && r.longitude != null).map((report) => (
             <Marker
               key={report.id}
               position={[report.latitude, report.longitude]}
@@ -119,9 +119,9 @@ const HazardMap = () => {
                 <div style={{ textAlign: 'center' }}>
                   <h4 style={{ margin: '0 0 10px 0', color: '#333' }}>Report #{report.id}</h4>
                   <p style={{ margin: '5px 0', fontSize: '14px' }}>
-                    <strong>Latitude:</strong> {report.latitude.toFixed(5)}
+                    <strong>Latitude:</strong> {report.latitude?.toFixed(5) ?? 'N/A'}
                     <br />
-                    <strong>Longitude:</strong> {report.longitude.toFixed(5)}
+                    <strong>Longitude:</strong> {report.longitude?.toFixed(5) ?? 'N/A'}
                     <br />
                     <strong>Severity:</strong> {report.severity || 'N/A'}
                   </p>

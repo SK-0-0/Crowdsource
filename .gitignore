@@ -23,3 +23,9 @@ dist-ssr
 *.sln
 *.sw?
 .env
+backend/.env
+backend/__pycache__/
+backend/*.pth
+*.pth
+*.pkl
+.claude/

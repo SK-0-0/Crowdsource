@@ -1,10 +1,11 @@
 import React from 'react';
-import { 
-  BarChart3, 
-  FileText, 
-  Map, 
-  MessageSquare, 
-  Phone 
+import {
+  BarChart3,
+  FileText,
+  Map,
+  MessageSquare,
+  Phone,
+  Brain
 } from 'lucide-react';
 
 const Sidebar = ({ activePage, setActivePage }) => {
@@ -12,6 +13,7 @@ const Sidebar = ({ activePage, setActivePage }) => {
     { id: 'dashboard', label: 'Dashboard', icon: BarChart3 },
     { id: 'reports', label: 'Reports', icon: FileText },
     { id: 'map', label: 'Map Monitoring', icon: Map },
+    { id: 'analysis', label: 'AI Analysis', icon: Brain },
     { id: 'social', label: 'Social Media Analytics', icon: MessageSquare },
     { id: 'alerts', label: 'Alert Authorities', icon: Phone },
   ];

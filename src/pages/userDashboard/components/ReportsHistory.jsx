@@ -121,7 +121,9 @@ const ReportsHistory = () => {
               </div>
               <div className="flex items-center">
                 <MapPin className="h-4 w-4 mr-1" />
-                {report.latitude.toFixed(3)}, {report.longitude.toFixed(3)}
+                {report.latitude != null && report.longitude != null
+                  ? `${report.latitude.toFixed(3)}, ${report.longitude.toFixed(3)}`
+                  : 'N/A'}
               </div>
             </div>
           </div>

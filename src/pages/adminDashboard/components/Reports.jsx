@@ -51,7 +51,9 @@ const Reports = () => {
           return {
             id: r.id,
             title: r.hazard_type,
-            location: `${r.latitude.toFixed(3)}, ${r.longitude.toFixed(3)}`,
+            location: r.latitude != null && r.longitude != null
+              ? `${r.latitude.toFixed(3)}, ${r.longitude.toFixed(3)}`
+              : 'N/A',
             eventType: r.hazard_type,
             status: r.isverified ? "verified" : "pending",
             urgencyLevel: r.severity || "low",
